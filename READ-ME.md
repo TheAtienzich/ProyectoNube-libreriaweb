@@ -63,7 +63,56 @@ Grupo de seguridad `libreria-web-sg` en `libreria-vpc`:
 | contratar la instancia con un Savings Plan o una instancia reservada 
 | a 1 año, que reduce el precio por hora respecto a On-Demand. Tambien
 | se puede detener la instancia fuera del horario en que se necesite.
-## 6. Uso de IA
+## 6. DNS ponderado (M1)
+| Se lanza una segunda instancia, libreria-web-2, en la misma VPC, subred
+| y grupo de seguridad que libreria-web. Su pagina se distingue por el
+| titulo "Servidor 2" [scripts/user-data2.sh].
+|
+| Antes de crear la zona se activo "Habilitar nombres de host DNS" en
+| libreria-vpc.
+
+| Servidor | IP privada |
+| --- | --- |
+| libreria-web | 10.0.1.51 |
+| libreria-web-2 | <IP PRIVADA SERVIDOR 2> |
+
+| ZONA PRIVADA (Route 53): libreria.lab, asociada a libreria-vpc.
+| Solo se resuelve desde dentro de la VPC.
+
+| REGISTROS A para web.libreria.lab (TTL 5 s, politica Ponderada):
+
+| ID de registro | Valor | Peso |
+| --- | --- | --- |
+| servidor1 | 10.0.1.51 | 80 |
+| servidor2 | <IP PRIVADA SERVIDOR 2> | 20 |
+
+| COMPROBACION DNS (desde libreria-web por SSH):
+| nslookup web.libreria.lab
+
+    Server:         10.0.0.2
+    Address:        10.0.0.2#53
+
+    Non-authoritative answer:
+    Name:   web.libreria.lab
+    Address: 10.0.1.51
+
+| web.libreria.lab se resuelve mediante el DNS de la VPC (10.0.0.2) a la
+| IP privada de uno de los servidores.
+
+| COMPROBACION DEL REPARTO (20 peticiones con curl):
+| for i in $(seq 1 20); do curl -s web.libreria.lab | grep "<small>"; done
+
+| Responden ambos servidores, con mas respuestas del servidor 1. No sale
+| exactamente 16/4 porque cada consulta se sortea con un 80 %/20 %.
+
+## 7. Presupuesto actualizado (M2)
+| ESTIMACION
+| [2 instancias 't3.micro' {Linux, On Demand} encendidas 24/7 +
+| Route 53 (1 zona privada) (US-EAST-1)]:
+|
+| ENLACE: <ENLACE NUEVO DE LA CALCULADORA>
+| COSTE MENSUAL: <COSTE> USD
+## 8. Uso de IA
 | HERRAMIENTA: Claude (Anthropic).
 |
 | PROMPTS UTILES: 
@@ -72,4 +121,8 @@ Grupo de seguridad `libreria-web-sg` en `libreria-vpc`:
 | 3. "Me da ERR_CONNECTION_TIMED_OUT al abrir la IP pública, ¿qué reviso?".
 |
 | ERRORES DETECTADOS:
-| Ningun error de parte de la IA, ayudo y hizo su función perfectamente
+| El comando de comprobacion del reparto que me dio la IA
+| (grep -i "servidor") no distinguia los dos servidores, porque el pie
+| de pagina de ambas webs tambien contiene esa palabra. Me di cuenta al
+| ver que las 20 respuestas eran identicas. Lo corregi usando
+| grep "<small>", que muestra el hostname de cada servidor.
